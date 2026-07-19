@@ -31,14 +31,13 @@
 .device-label {
   font-family: 'Exo2.0', sans-serif;
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 1.5;
   font-size: calc(var(--base, 14) * var(--scale, 1) * 1px);
 }
 
 .device-label span {
   display: inline-block;
   white-space: normal;
-  vertical-align: middle;
   margin: 0 2px;
 }
 
@@ -95,4 +94,87 @@
 
 .legend h3 {
   margin: 0 0 0.5rem 0;
+}
+
+@page {
+  size: landscape;
+  margin: 0.5cm;
+}
+
+@media print {
+  body {
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  #banner,
+  #content > *:not(#output) {
+    display: none !important;
+  }
+
+  #container,
+  #content,
+  #output {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    transform: none !important;
+    left: auto !important;
+    position: static !important;
+    overflow: visible !important;
+  }
+
+  #content {
+    font-size: 0;
+    color: transparent;
+  }
+
+  #output {
+    font-size: 10pt;
+    color: #000;
+  }
+
+  .device-wrapper {
+    width: 100% !important;
+    max-width: none !important;
+    margin-bottom: 0.5cm !important;
+    page-break-inside: avoid;
+  }
+
+  .device-wrapper + .device-wrapper,
+  .keyboard-list {
+    page-break-before: always;
+  }
+
+  .device-label {
+    border: 1px solid #000 !important;
+    font-size: 4.5pt !important;
+    line-height: 1.1 !important;
+    page-break-inside: avoid;
+  }
+
+  .keyboard-grid {
+    grid-template-columns: repeat(3, 1fr) !important;
+    font-size: 8pt !important;
+  }
+
+  .keyboard-cell {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .legend {
+    page-break-inside: avoid;
+  }
+
+  .legend span {
+    border: 1px solid #000 !important;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
 }

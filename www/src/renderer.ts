@@ -77,18 +77,19 @@ function buildLines(physicalKey: PhysicalKey, modifiers: Record<string, Modifier
   return lines;
 }
 
-function computeBaseFont(lines: string[], boxWidth: number, boxHeight: number, max = 40): number {
+function computeBaseFont(lines: string[], boxWidth: number, boxHeight: number, max = 26): number {
   const totalChars = lines.reduce((sum, l) => sum + l.length, 0);
   const longest = Math.max(0, ...lines.map(l => l.length));
   if (totalChars === 0 || boxWidth <= 0 || boxHeight <= 0) return max;
+  const availableHeight = Math.max(1, boxHeight - 4);
 
   for (let size = max; size >= 6; size--) {
     const charWidth = size * 0.55;
     const totalWidth = totalChars * charWidth;
     const longestRows = Math.max(1, Math.ceil((longest * charWidth) / boxWidth));
     const rowsNeeded = Math.max(longestRows, Math.ceil(totalWidth / boxWidth));
-    const usedHeight = rowsNeeded * size * 1.4;
-    if (usedHeight <= boxHeight) return size;
+    const usedHeight = rowsNeeded * size * 1.5;
+    if (usedHeight <= availableHeight) return size;
   }
   return 6;
 }
@@ -168,13 +169,16 @@ function renderDevice(
     el.style.boxSizing = 'border-box';
     el.style.border = '1px solid rgba(255,0,0,0.8)';
     el.style.background = 'rgba(144,238,144,0.7)';
-    el.style.display = 'block';
-    el.style.textAlign = 'center';
+    el.style.display = 'flex';
+    el.style.flexWrap = 'wrap';
+    el.style.alignContent = 'center';
+    el.style.justifyContent = 'center';
+    el.style.alignItems = 'center';
     el.style.overflow = 'hidden';
     el.style.padding = '1px';
     el.title = lines.map(l => l.text).join('\n');
 
-    const base = computeBaseFont(lines.map(l => l.text), box.width, box.height ?? 54, 40);
+    const base = computeBaseFont(lines.map(l => l.text), box.width, box.height ?? 54);
     el.style.setProperty('--base', String(base));
 
     for (const line of lines) {
