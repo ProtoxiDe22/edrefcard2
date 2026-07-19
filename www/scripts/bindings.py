@@ -36,6 +36,19 @@ try:
 except: # pragma: no cover
     from controlsData import *
 
+try:
+    from .wtControlsData import wtControls, wtGroups
+except: # pragma: no cover
+    from wtControlsData import wtControls, wtGroups
+
+try:
+    from .blkParser import parseBlkBindings
+except: # pragma: no cover
+    from blkParser import parseBlkBindings
+
+# Global flag to track whether we're processing a War Thunder file
+isWarThunder = False
+
 class Config:
     def dirRoot():
         return Path(os.environ.get('CONTEXT_DOCUMENT_ROOT', '..')).resolve()
@@ -144,7 +157,7 @@ def getFontPath(weight, style):
     return '../fonts/Exo2.0-%s%s.otf' % (weight, style)
 
 # Command group styling
-groupStyles = {
+edGroupStyles = {
     'General': {'Color': Color('Black'), 'Font': getFontPath('Regular', 'Normal')},
     'Misc': {'Color': Color('Black'), 'Font': getFontPath('Regular', 'Normal')},
     'Modifier': {'Color': Color('Black'), 'Font': getFontPath('Bold', 'Normal')},
@@ -161,14 +174,44 @@ groupStyles = {
     'OnFoot': {'Color': Color('CornflowerBlue'), 'Font': getFontPath('Regular', 'Normal')},
 }
 
-# Command category styling
-categoryStyles = {
+# War Thunder group styling
+wtGroupStyles = {
+    'General': {'Color': Color('Black'), 'Font': getFontPath('Regular', 'Normal')},
+    'Modifier': {'Color': Color('Black'), 'Font': getFontPath('Bold', 'Normal')},
+    'Combat': {'Color': Color('Crimson'), 'Font': getFontPath('Regular', 'Normal')},
+    'Flight': {'Color': Color('DarkSlateBlue'), 'Font': getFontPath('Regular', 'Normal')},
+    'Camera': {'Color': Color('OliveDrab'), 'Font': getFontPath('Regular', 'Normal')},
+    'Systems': {'Color': Color('DarkOrange'), 'Font': getFontPath('Regular', 'Normal')},
+    'UI': {'Color': Color('SteelBlue'), 'Font': getFontPath('Regular', 'Normal')},
+    'Communications': {'Color': Color('ForestGreen'), 'Font': getFontPath('Regular', 'Normal')},
+}
+
+# Active group styles (swapped when in WT mode)
+groupStyles = edGroupStyles
+
+# Command category styling (ED)
+edCategoryStyles = {
     'General': {'Color': Color('DarkSlateBlue'), 'Font': getFontPath('Regular', 'Normal')},
     'Combat': {'Color': Color('Crimson'), 'Font': getFontPath('Regular', 'Normal')},
     'Social': {'Color': Color('ForestGreen'), 'Font': getFontPath('Regular', 'Normal')},
     'Navigation': {'Color': Color('Black'), 'Font': getFontPath('Regular', 'Normal')},
     'UI': {'Color': Color('DarkOrange'), 'Font': getFontPath('Regular', 'Normal')},
 }
+
+# War Thunder category styling
+wtCategoryStyles = {
+    'General': {'Color': Color('DarkSlateBlue'), 'Font': getFontPath('Regular', 'Normal')},
+    'Weapons': {'Color': Color('Crimson'), 'Font': getFontPath('Regular', 'Normal')},
+    'Targeting': {'Color': Color('DarkOrchid'), 'Font': getFontPath('Regular', 'Normal')},
+    'Sensors': {'Color': Color('Sienna'), 'Font': getFontPath('Regular', 'Normal')},
+    'Countermeasures': {'Color': Color('IndianRed'), 'Font': getFontPath('Regular', 'Normal')},
+    'Controls': {'Color': Color('DarkSlateBlue'), 'Font': getFontPath('Regular', 'Normal')},
+    'Axes': {'Color': Color('MediumPurple'), 'Font': getFontPath('Regular', 'Normal')},
+    'MFD': {'Color': Color('DarkOrange'), 'Font': getFontPath('Regular', 'Normal')},
+}
+
+# Active category styles (swapped when in WT mode)
+categoryStyles = edCategoryStyles
 
 # Modifier styling - note a list not a dictionary as modifiers are numeric
 class ModifierStyles:
@@ -202,18 +245,53 @@ def transKey(key):
         trans = key.replace('Key_', '')
     return trans
 
+def isWarThunderFile(text):
+    """Detect whether the input text is a War Thunder .blk file."""
+    if text is None:
+        return False
+    stripped = text.lstrip()
+    return stripped.startswith('controls{') or stripped.startswith('controls {')
+
+def activateWarThunderMode():
+    """Switch global styles and controls to War Thunder mode."""
+    global isWarThunder, groupStyles, categoryStyles, controls
+    isWarThunder = True
+    groupStyles = wtGroupStyles
+    categoryStyles = wtCategoryStyles
+    controls = wtControls
+
+def activateEliteDangerousMode():
+    """Switch global styles and controls back to Elite: Dangerous mode."""
+    global isWarThunder, groupStyles, categoryStyles, controls
+    isWarThunder = False
+    groupStyles = edGroupStyles
+    categoryStyles = edCategoryStyles
+    # controls is already imported from controlsData via *
+
 # Output section
 
-def writeUrlToDrawing(config, drawing, public):
+def writeUrlToDrawing(config, drawing, public, y=252):
     url = config.refcardURL() if public else Config.webRoot()
     drawing.push()
     drawing.font = getFontPath('SemiBold', 'Normal')
     drawing.font_size = 36
-    drawing.text(x=23, y=252, body=url)
+    drawing.text(x=23, y=y, body=url)
     drawing.pop()
 
+def drawKeyboardHeader(image, context):
+    context.push()
+    context.stroke_width = 0
+    context.fill_color = Color('White')
+    context.rectangle(left=0, top=0, width=image.width, height=340)
+    context.fill_color = Color('Black')
+    context.font = getFontPath('SemiBold', 'Normal')
+    context.font_size = 40
+    title = 'War Thunder Keyboard Bindings' if isWarThunder else 'Elite: Dangerous Keyboard Bindings'
+    context.text(x=8, y=222, body=title)
+    context.pop()
+
 # Create a keyboard image from the template plus bindings
-def createKeyboardImage(physicalKeys, modifiers, source, imageDevices, biggestFontSize, displayGroups, runId, public):
+def createKeyboardImage(physicalKeys, modifiers, source, imageDevices, biggestFontSize, displayGroups, runId, public, styling):
     config = Config(runId)
     filePath = config.pathWithNameAndSuffix(source, '.jpg')
 
@@ -231,8 +309,9 @@ def createKeyboardImage(physicalKeys, modifiers, source, imageDevices, biggestFo
             context.fill_opacity = 1
             context.fill_color = Color('Black')
 
-            # Add the ID to the title
-            writeUrlToDrawing(config, context, public)
+            drawKeyboardHeader(sourceImg, context)
+            drawLegendOnKeyboard(sourceImg, context, styling)
+            writeUrlToDrawing(config, context, public, 292)
 
             outputs = {}
             for group in displayGroups:
@@ -265,7 +344,7 @@ def createKeyboardImage(physicalKeys, modifiers, source, imageDevices, biggestFo
             # Set up a screen state to handle output
             screenState = {}
             screenState['baseX'] = 60
-            screenState['baseY'] = 320
+            screenState['baseY'] = 360
             screenState['maxWidth'] = 0
             screenState['thisWidth'] = 0
             screenState['currentX'] = screenState['baseX']
@@ -295,7 +374,7 @@ def createKeyboardImage(physicalKeys, modifiers, source, imageDevices, biggestFo
             sourceImg.save(filename=str(filePath))
     return True
 
-def appendKeyboardImage(createdImages, physicalKeys, modifiers, displayGroups, runId, public):
+def appendKeyboardImage(createdImages, physicalKeys, modifiers, displayGroups, runId, public, styling):
     def countKeyboardItems(physicalKeys):
         keyboardItems = 0
         for  physicalKey in physicalKeys.values():
@@ -315,7 +394,7 @@ def appendKeyboardImage(createdImages, physicalKeys, modifiers, displayGroups, r
         return fontSize
     
     fontSize = fontSizeForKeyBoardItems(physicalKeys)
-    createKeyboardImage(physicalKeys, modifiers, 'keyboard', ['Keyboard'], fontSize, displayGroups, runId, public)
+    createKeyboardImage(physicalKeys, modifiers, 'keyboard', ['Keyboard'], fontSize, displayGroups, runId, public, styling)
     createdImages.append('Keyboard')
 
 # Write text, possible wrapping
@@ -814,7 +893,38 @@ def printList(mode, searchOpts):
             continue
     print ('</table>')
 
-def printRefCard(config, public, createdImages, deviceForBlockImage, errors):
+def legendEntries(styling):
+    if styling == 'Modifier':
+        return [('Modifier %d' % i, style['Color']) for i, style in enumerate(ModifierStyles.styles) if i > 0]
+    if styling == 'Group':
+        return [(name, style['Color']) for name, style in groupStyles.items() if name not in ('General', 'Modifier')]
+    if styling == 'Category':
+        return list((name, style['Color']) for name, style in categoryStyles.items())
+    return []
+
+def drawLegendOnKeyboard(image, context, styling):
+    entries = legendEntries(styling)
+    if not entries:
+        return
+    label = {'Modifier': 'Modifier', 'Group': 'Type', 'Category': 'Category'}[styling]
+    context.push()
+    context.font = getFontPath('SemiBold', 'Normal')
+    context.font_size = 28
+    context.stroke_width = 0
+    context.fill_color = Color('Black')
+    context.text(x=23, y=60, body='Color Legend (%s)' % label)
+    context.font = getFontPath('Regular', 'Normal')
+    context.font_size = 22
+    for i, (name, color) in enumerate(entries):
+        x = 23 + (i % 4) * 250
+        y = 88 + (i // 4) * 24
+        context.fill_color = color
+        context.rectangle(left=x, top=y - 17, width=18, height=18)
+        context.fill_color = Color('Black')
+        context.text(x=x + 28, y=y, body=name)
+    context.pop()
+
+def printRefCard(config, public, createdImages, deviceForBlockImage, errors, styling='None'):
     runId = config.name
     if errors.unhandledDevicesWarnings != '':
         print('%s<br/>' % errors.unhandledDevicesWarnings)
@@ -847,15 +957,15 @@ def printRefCard(config, public, createdImages, deviceForBlockImage, errors):
             print('<p/>You can download the custom binds file for the configuration shown above at <a href="%s">%s</a>.  Replace your existing custom binds file with this file to use these controls.' % (bindsURL, bindsURL))
     print('<p/>')
 
-def printBodyMain(mode, options, config, public, createdImages, deviceForBlockImage, errors):
+def printBodyMain(mode, options, config, public, createdImages, deviceForBlockImage, errors, styling='None'):
     if mode == Mode.list:
         printList(mode, options)
     elif mode == Mode.listDevices:
         printDeviceList(mode)
     else:
-        printRefCard(config, public, createdImages, deviceForBlockImage, errors)
+        printRefCard(config, public, createdImages, deviceForBlockImage, errors, styling)
 
-def printBody(mode, options, config, public, createdImages, deviceForBlockImage, errors):
+def printBody(mode, options, config, public, createdImages, deviceForBlockImage, errors, styling='None'):
     # guard against bad server configs
     encoding = sys.stdout.encoding
     if encoding != 'utf-8':
@@ -864,7 +974,7 @@ def printBody(mode, options, config, public, createdImages, deviceForBlockImage,
         For Apache, this can be fixed by adding <code>SetEnv PYTHONIOENCODING utf-8</code> at the end of <code>/etc/apache2/apache2.conf</code>.</p>
         ''')
         return
-    printBodyMain(mode, options, config, public, createdImages, deviceForBlockImage, errors)
+    printBodyMain(mode, options, config, public, createdImages, deviceForBlockImage, errors, styling)
     printSupportPara()
     print('<p><a href="/">Home</a>.</p>')
 
@@ -872,7 +982,7 @@ def printSupportPara():
     supportPara = '<p>Version %s<br>Please direct questions, suggestions and support requests to <a href="https://forums.frontier.co.uk/threads/627609/">the thread on the official Elite: Dangerous forums</a>.</p>' % __version__
     print(supportPara)
 
-def printHTML(mode, options, config, public, createdImages, deviceForBlockImage, errors):
+def printHTML(mode, options, config, public, createdImages, deviceForBlockImage, errors, styling='None'):
     print('''Content-Type: text/html
 
 <html>
@@ -884,7 +994,7 @@ def printHTML(mode, options, config, public, createdImages, deviceForBlockImage,
     <style type="text/css" media="all">@import"ed.css?030525";</style>
 </head>
 <body>''' % modeTitle(mode))
-    printBody(mode, options, config, public, createdImages, deviceForBlockImage, errors)
+    printBody(mode, options, config, public, createdImages, deviceForBlockImage, errors, styling)
     print('''
 </body>
 </html>''')
@@ -1136,7 +1246,36 @@ def parseForm(form):
     if description is None:
         description = ''
     return (displayGroups, styling, description)
-    
+
+def parseWtForm(form):
+    displayGroups = []
+    if form.getvalue('showcombat'):
+        displayGroups.append('Combat')
+    if form.getvalue('showflight'):
+        displayGroups.append('Flight')
+    if form.getvalue('showcamerawt'):
+        displayGroups.append('Camera')
+    if form.getvalue('showsystems'):
+        displayGroups.append('Systems')
+    if form.getvalue('showuiwt'):
+        displayGroups.append('UI')
+    if form.getvalue('showcommunications'):
+        displayGroups.append('Communications')
+    if not displayGroups:
+        displayGroups = list(wtGroups)
+
+    styling = 'None'
+    if form.getvalue('styling') == 'group':
+        styling = 'Group'
+    if form.getvalue('styling') == 'category':
+        styling = 'Category'
+    if form.getvalue('styling') == 'modifier':
+        styling = 'Modifier'
+    description = form.getvalue('description')
+    if description is None:
+        description = ''
+    return (displayGroups, styling, description)
+
 def determineMode(form):
     deviceForBlockImage = form.getvalue('blocks')
     wantList = form.getvalue('list')
@@ -1175,13 +1314,18 @@ def saveReplayInfo(config, description, styling, displayGroups, devices, errors)
         pickle.dump(replayInfo, pickleFile)
 
 def parseLocalFile(filePath):
-    displayGroups = groupStyles.keys()
-    styling = 'None'  # Yes we do mean a string 'None'
     config = Config('000000')
     errors = Errors()
     with filePath.open() as f:
-        xml = f.read()
-        (physicalKeys, modifiers, devices) = parseBindings(config.name, xml, displayGroups, errors)
+        text = f.read()
+        if isWarThunderFile(text):
+            activateWarThunderMode()
+            displayGroups = wtGroups
+            (physicalKeys, modifiers, devices) = parseBlkBindings(config.name, text, displayGroups, errors)
+        else:
+            activateEliteDangerousMode()
+            displayGroups = list(edGroupStyles.keys())
+            (physicalKeys, modifiers, devices) = parseBindings(config.name, text, displayGroups, errors)
         return ((physicalKeys, modifiers, devices), errors)
 
 # API section
@@ -1216,11 +1360,18 @@ def processForm(form):
         try:
             config = Config(runId)
             bindsPath = config.pathWithSuffix('.binds')
+            blkPath = config.pathWithSuffix('.blk')
             replayPath = config.pathWithSuffix('.replay')
-            if not (bindsPath.exists() and replayPath.exists):
+            if blkPath.exists():
+                with codecs.open(str(blkPath), 'r', 'utf-8') as fileInput:
+                    xml = fileInput.read()
+            elif bindsPath.exists():
+                with codecs.open(str(bindsPath), 'r', 'utf-8') as fileInput:
+                    xml = fileInput.read()
+            else:
                 raise FileNotFoundError
-            with codecs.open(str(bindsPath), 'r', 'utf-8') as fileInput:
-                xml = fileInput.read()
+            if not replayPath.exists():
+                raise FileNotFoundError
             try:
                 with replayPath.open("rb") as pickleFile:
                     replayInfo = pickle.load(pickleFile)
@@ -1243,18 +1394,25 @@ def processForm(form):
         config.makeDir()
         runId = config.name
         displayGroups = []
-        (displayGroups, styling, description) = parseForm(form)
         xml = form.getvalue('bindings')
         if xml is None or xml == b'':
             errors.errors = '<h1>No bindings file supplied; please go back and select your binds file as per the instructions.</h1>'
             xml = '<root></root>'
             skipReplaySave = True
+            (displayGroups, styling, description) = parseForm(form)
         else:
             xml = xml.decode(encoding='utf-8')
-            bindsPath = config.pathWithSuffix('.binds')
+            if isWarThunderFile(xml):
+                activateWarThunderMode()
+                (displayGroups, styling, description) = parseWtForm(form)
+                bindsPath = config.pathWithSuffix('.blk')
+            else:
+                activateEliteDangerousMode()
+                (displayGroups, styling, description) = parseForm(form)
+                bindsPath = config.pathWithSuffix('.binds')
             with codecs.open(str(bindsPath), 'w', 'utf-8') as xmlOutput:
                 xmlOutput.write(xml)
-        
+
         public = len(description) > 0
     elif mode is Mode.list:
         deviceFilters = form.getvalue("deviceFilter", [])
@@ -1264,7 +1422,12 @@ def processForm(form):
             options['controllers'] = set(deviceFilters)
 
     if mode is Mode.replay or mode is Mode.generate:
-        (physicalKeys, modifiers, devices) = parseBindings(runId, xml, displayGroups, errors)
+        if isWarThunderFile(xml):
+            activateWarThunderMode()
+            (physicalKeys, modifiers, devices) = parseBlkBindings(runId, xml, displayGroups, errors)
+        else:
+            activateEliteDangerousMode()
+            (physicalKeys, modifiers, devices) = parseBindings(runId, xml, displayGroups, errors)
         alreadyHandledDevices = []
         createdImages = []
         for supportedDeviceKey, supportedDevice in supportedDevices.items():
@@ -1300,7 +1463,7 @@ def processForm(form):
                             alreadyHandledDevices.append('%s::%s' % (handledDevice, deviceIndex))
         
         if devices.get('Keyboard::0') is not None:
-            appendKeyboardImage(createdImages, physicalKeys, modifiers, displayGroups, runId, public)
+            appendKeyboardImage(createdImages, physicalKeys, modifiers, displayGroups, runId, public, styling)
         
         for deviceKey, device in devices.items():
             # Arduino Leonardo is used for head tracking so ignore it, along with vJoy (Tobii Eyex) and 16D00AEA (EDTracker)
@@ -1318,7 +1481,7 @@ def processForm(form):
     if (mode is Mode.generate and public and not skipReplaySave):
         saveReplayInfo(config, description, styling, displayGroups, devices, errors)
 
-    printHTML(mode, options, config, public, createdImages, deviceForBlockImage, errors)
+    printHTML(mode, options, config, public, createdImages, deviceForBlockImage, errors, styling)
 
 def logError(message):
     sys.stderr.write("EDRefCard: "+message)

@@ -10,9 +10,10 @@
     <div id="container">
       <div id="banner">
         <h1>EDRefCard</h1>
+        <h2>Now supporting War Thunder bindings!</h2>
       </div>
       <div id="content">
-        Create and optionally publish a graphical reference card for your Elite: Dangerous keyboard and controller bindings.
+        Create and optionally publish a graphical reference card for your Elite: Dangerous or War Thunder keyboard and controller bindings.
         <p />
         <a href="list">View a list of published bindings</a>.
         <p/>
@@ -21,15 +22,18 @@
         <p/>
         <form id="uploadbindings" enctype="multipart/form-data" method="post" action="scripts/bindings.py" accept-charset="utf-8">
           <h3>Choose a bindings file</h3>
-        	Your custom bindings files reside as '.binds' files in your local data directory (typically %LOCALAPPDATA%\Frontier Developments\Elite Dangerous\Options\Bindings).
+        	Your custom Elite: Dangerous bindings files reside as '.binds' files in your local data directory (typically %LOCALAPPDATA%\Frontier Developments\Elite Dangerous\Options\Bindings).
+        	<br />
+        	War Thunder bindings files ('.blk') can be found in your War Thunder user directory (typically %USERPROFILE%\Saved Games\WarThunder\controls).
         	<p />
-        	Click the button below to pick a file, or drag a '.binds' file onto it.
+        	Click the button below to pick a file, or drag a '.binds' or '.blk' file onto it.
         <p />
-          <input id="fileupload" name="bindings" type="file" accept=".binds" required />
+          <input id="fileupload" name="bindings" type="file" accept=".binds,.blk" required />
           <p />
           <h3>Filtering</h3>
           Select the categories of control to appear on the reference card:
           <p />
+          <h4>Elite: Dangerous</h4>
           <input type="checkbox" checked name="showship" value="on" /> Ship
           <br />
           <input type="checkbox" checked name="showsrv" value="on" /> SRV
@@ -53,6 +57,19 @@
           <input type="checkbox" checked name="showcommandercreator" value="on" /> Holo-Me
           <br />
           <input type="checkbox" checked name="showmisc" value="on" /> Miscellaneous
+          <br />
+          <h4>War Thunder</h4>
+          <input type="checkbox" checked name="showcombat" value="on" /> Combat
+          <br />
+          <input type="checkbox" checked name="showflight" value="on" /> Flight
+          <br />
+          <input type="checkbox" checked name="showcamerawt" value="on" /> Camera
+          <br />
+          <input type="checkbox" checked name="showsystems" value="on" /> Systems
+          <br />
+          <input type="checkbox" checked name="showuiwt" value="on" /> UI
+          <br />
+          <input type="checkbox" checked name="showcommunications" value="on" /> Communications
           <br />
           <p />
           <h3>Color options</h3>

@@ -96,3 +96,24 @@ div.supported-ids {
   font-size: 0.75em;
   display: inline;
 }
+
+/* Legend */
+
+.legend {
+  margin: 1em 0;
+  padding: 0.5em 1em;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  background: #f9f9f9;
+}
+
+.legend h3 {
+  margin: 0 0 0.5em 0;
+  font-size: 1em;
+}
+
+.legend p {
+  margin: 0;
+  font-size: 0.9em;
+  line-height: 1.8;
+}
